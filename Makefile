@@ -1,4 +1,4 @@
-.PHONY: setup lint format test check data workspace-plan workspace bronze-plan bronze dbt-deps dbt-parse dbt-build bundle-validate bundle-deploy bundle-run tf-init tf-plan tf-apply tf-destroy tf-output azure-login azure-env
+.PHONY: setup lint format test check data workspace-plan workspace bronze-plan bronze dbt-deps dbt-parse dbt-build bundle-validate bundle-deploy bundle-run tf-init tf-plan tf-apply tf-destroy tf-output azure-login azure-env governance tenant-access tenant-revoke governance-verify
 
 # Local settings (not secrets) such as DBT_DATABRICKS_HOST; see .env.example.
 # `make <target> ENV=azure` also loads .env.azure on top, so the same commands
@@ -91,3 +91,19 @@ azure-login:  ## Sign the Databricks CLI in to the Azure workspace, as profile `
 
 azure-env:  ## Write .env.azure from Terraform and the Azure workspace (after every tf-apply)
 	python -m lakehouse.azure_env
+
+# ---------------------------------------------------------------- governance
+# Order on a fresh workspace: make governance, then give yourself access
+# (make tenant-access PRINCIPAL=you@example.com TENANT='*'), then make dbt-build.
+
+governance:  ## Create the entitlement table and tenant row filter; grant Gold only to account users
+	python -m lakehouse.governance setup
+
+tenant-access:  ## Let PRINCIPAL see TENANT (brand_a, brand_b or '*'): make tenant-access PRINCIPAL=... TENANT=...
+	python -m lakehouse.governance grant "$(PRINCIPAL)" "$(TENANT)"
+
+tenant-revoke:  ## Remove all of PRINCIPAL's access: make tenant-revoke PRINCIPAL=...
+	python -m lakehouse.governance revoke "$(PRINCIPAL)"
+
+governance-verify:  ## Prove isolation: switch your own access per tenant and check every Gold table
+	python -m lakehouse.governance verify

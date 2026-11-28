@@ -36,7 +36,7 @@ then the governed AI layer that ties this project to the rest of the portfolio.
 | `feature/05-orchestration` | Databricks Asset Bundle: one job runs Auto Loader ingest, then dbt |
 | `feature/06-azure-infra` | Terraform: resource group, ADLS Gen2, access connector, premium workspace, subscription budget |
 | `feature/07-unity-catalog-azure` | Storage credential, external location and the `ecommerce` catalog on our own lake; the pipeline on Azure |
-| `feature/08-governance` | Grants, per-tenant row filters, lineage |
+| `feature/08-governance` | Entitlement table, per-tenant row filter on every Gold table, Gold-only grants, isolation check |
 | `feature/09-cicd` | GitHub Actions deploys the bundle (OIDC, no stored secrets) |
 | `feature/10-governed-questions` | Natural-language questions over Gold: the model picks a vetted question, deterministic code runs parameterised SQL |
 | `feature/11-comparison` | BigQuery vs Databricks on Azure: cost, developer experience, governance |
@@ -157,6 +157,20 @@ make tf-destroy                 # end of the session
 > **Cost:** the workspace's secure cluster connectivity adds a NAT gateway, billed
 > by the hour while the workspace exists. Everything here is reproducible with
 > `make`, so destroy after each session and re-apply next time.
+
+### Governance: per-tenant row-level security
+
+`governance.tenant_access` says who may see which tenant (`*` for all); no row means
+no data. A row filter, `governance.tenant_filter`, is attached by dbt to every Gold
+table on every build, so no query returns another tenant's rows. `account users` may
+read Gold only.
+
+```bash
+make governance                                          # once per workspace
+make tenant-access PRINCIPAL=you@example.com TENANT='*'  # give yourself access
+make dbt-build                                           # rebuild Gold with the filter
+make governance-verify                                   # prove isolation, per tenant
+```
 
 ## Landing-zone contract
 
