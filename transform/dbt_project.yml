@@ -29,3 +29,7 @@ models:
     gold:
       +materialized: table
       +schema: gold
+      # Every Gold table gets the tenant row filter on every build: dbt recreates
+      # the table each time, which would otherwise silently drop the filter.
+      # The function is created by `make governance` (src/lakehouse/governance.py).
+      +post-hook: "ALTER TABLE {{ this }} SET ROW FILTER {{ this.database }}.governance.tenant_filter ON (tenant_id)"

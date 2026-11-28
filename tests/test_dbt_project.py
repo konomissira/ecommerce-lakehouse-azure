@@ -139,3 +139,10 @@ def test_reconciliation_tests_exist():
         "assert_silver_keys_reconcile_to_bronze",
         "assert_gold_revenue_reconciles_to_silver",
     } <= names
+
+
+def test_every_gold_table_gets_the_tenant_row_filter():
+    gold = yaml_of(DBT / "dbt_project.yml")["models"]["ecommerce_lakehouse"]["gold"]
+    hook = gold["+post-hook"]
+    assert "SET ROW FILTER" in hook
+    assert "{{ this.database }}.governance.tenant_filter ON (tenant_id)" in hook
