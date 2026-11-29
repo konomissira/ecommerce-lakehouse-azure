@@ -19,6 +19,10 @@ terraform {
       source  = "databricks/databricks"
       version = "~> 1.50"
     }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.0"
+    }
   }
 }
 
@@ -30,6 +34,9 @@ provider "azurerm" {
   # doesn't try to register dozens more on every run.
   resource_provider_registrations = "none"
 }
+
+# Entra ID (Azure's identity service), signed in through `az login` as well.
+provider "azuread" {}
 
 # Talks to the workspace Terraform creates, signed in through `az login`:
 # no Databricks token is created or stored.

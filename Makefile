@@ -1,4 +1,4 @@
-.PHONY: setup lint format test check data workspace-plan workspace bronze-plan bronze dbt-deps dbt-parse dbt-build bundle-validate bundle-deploy bundle-run tf-init tf-plan tf-apply tf-destroy tf-output azure-login azure-env governance tenant-access tenant-revoke governance-verify
+.PHONY: setup lint format test check data workspace-plan workspace bronze-plan bronze dbt-deps dbt-parse dbt-build bundle-validate bundle-deploy bundle-run tf-init tf-plan tf-apply tf-destroy tf-output azure-login azure-env governance tenant-access tenant-revoke governance-verify ci-vars ci-vars-clear ci-entitle
 
 # Local settings (not secrets) such as DBT_DATABRICKS_HOST; see .env.example.
 # `make <target> ENV=azure` also loads .env.azure on top, so the same commands
@@ -82,11 +82,13 @@ tf-apply:  ## Apply exactly the plan you just reviewed
 
 tf-destroy:  ## Delete every Azure resource of this project, so costs stop
 	$(TF) destroy
+	-$(MAKE) --no-print-directory ci-vars-clear
 
 tf-output:  ## Show the workspace URL, storage account and other outputs
 	$(TF) output
 
-azure-login:  ## Sign the Databricks CLI in to the Azure workspace, as profile `azure`
+azure-login:  ## Sign the Databricks CLI in to the new Azure workspace, as profile `azure`
+	python -m lakehouse.azure_env --forget-profile
 	databricks auth login --host "$$($(TF) output -raw workspace_url)" --profile azure
 
 azure-env:  ## Write .env.azure from Terraform and the Azure workspace (after every tf-apply)
@@ -107,3 +109,22 @@ tenant-revoke:  ## Remove all of PRINCIPAL's access: make tenant-revoke PRINCIPA
 
 governance-verify:  ## Prove isolation: switch your own access per tenant and check every Gold table
 	python -m lakehouse.governance verify
+
+# ---------------------------------------------------------------- CI/CD (GitHub Actions)
+# The Deploy workflow reads these GitHub environment variables. None is a secret.
+GH_ENV = azure-dev
+
+ci-vars:  ## Tell GitHub the current Azure workspace and deployer IDs (run after every tf-apply)
+	gh api --method PUT "repos/{owner}/{repo}/environments/$(GH_ENV)" --silent
+	gh variable set DATABRICKS_HOST --env $(GH_ENV) --body "$$($(TF) output -raw workspace_url)"
+	gh variable set DATABRICKS_WAREHOUSE_ID --env $(GH_ENV) --body "$$($(TF) output -raw warehouse_id)"
+	gh variable set AZURE_CLIENT_ID --env $(GH_ENV) --body "$$($(TF) output -raw deployer_client_id)"
+	gh variable set AZURE_TENANT_ID --env $(GH_ENV) --body "$$($(TF) output -raw tenant_id)"
+
+ci-vars-clear:  ## Tell GitHub no workspace is up, so deploys skip (tf-destroy runs this)
+	-gh variable delete DATABRICKS_HOST --env $(GH_ENV)
+	-gh variable delete DATABRICKS_WAREHOUSE_ID --env $(GH_ENV)
+	-gh variable delete AZURE_CLIENT_ID --env $(GH_ENV)
+
+ci-entitle:  ## Give the deployer service principal access to every tenant (after make governance ENV=azure)
+	python -m lakehouse.governance grant "$$($(TF) output -raw deployer_client_id)" '*'

@@ -1,0 +1,74 @@
+name: Deploy
+
+# Deploys the Databricks job to the Azure workspace as the deployer service
+# principal, with no secret anywhere: GitHub signs in to Azure with a short-lived
+# OIDC token for this run only (Entra ID workload identity federation), then the
+# Databricks CLI uses that Azure login.
+#
+# Runs after CI passes on main, or from the Actions tab ("Run workflow").
+# The dev workspace only exists during a working session: when it doesn't,
+# DATABRICKS_HOST is empty and the deploy is skipped, not failed.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # lets this job ask GitHub for an OIDC token
+  contents: read
+
+concurrency:
+  group: deploy-azure-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: azure-dev # the federated credential only trusts this environment
+    env:
+      DATABRICKS_AUTH_TYPE: azure-cli
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      BUNDLE_VAR_warehouse_id: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+      BUNDLE_VAR_deployer_application_id: ${{ vars.AZURE_CLIENT_ID }}
+    steps:
+      - name: Is an Azure workspace up?
+        id: workspace
+        run: |
+          if [ -z "$DATABRICKS_HOST" ]; then
+            echo "No Azure workspace is up (DATABRICKS_HOST is empty): skipping the deploy."
+            echo "up=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "up=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.workspace.outputs.up == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Sign in to Azure with OIDC (no secret)
+        uses: azure/login@v2
+        if: steps.workspace.outputs.up == 'true'
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - uses: databricks/setup-cli@main
+        if: steps.workspace.outputs.up == 'true'
+
+      - name: Who am I?
+        if: steps.workspace.outputs.up == 'true'
+        run: databricks current-user me --output json | python -c "import json, sys; print('Deploying as', json.load(sys.stdin)['userName'])"
+
+      - name: Validate the bundle
+        if: steps.workspace.outputs.up == 'true'
+        run: databricks bundle validate --target azure_ci
+
+      - name: Deploy the bundle
+        if: steps.workspace.outputs.up == 'true'
+        run: databricks bundle deploy --target azure_ci

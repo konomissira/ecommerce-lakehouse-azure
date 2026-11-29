@@ -46,3 +46,13 @@ variable "catalog" {
     error_message = "catalog must be a lower-case identifier, such as ecommerce."
   }
 }
+
+variable "github_repository" {
+  description = "owner/name of the GitHub repository allowed to deploy. Set TF_VAR_github_repository in .env."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.github_repository))
+    error_message = "github_repository must look like owner/name."
+  }
+}
