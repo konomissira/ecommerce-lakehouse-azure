@@ -28,7 +28,14 @@ def block(kind: str, name: str) -> str:
 
 
 def test_the_expected_files_exist():
-    assert set(TF) == {"main.tf", "outputs.tf", "unity_catalog.tf", "variables.tf", "versions.tf"}
+    assert set(TF) == {
+        "ci.tf",
+        "main.tf",
+        "outputs.tf",
+        "unity_catalog.tf",
+        "variables.tf",
+        "versions.tf",
+    }
 
 
 @pytest.mark.parametrize("name", sorted(TF))

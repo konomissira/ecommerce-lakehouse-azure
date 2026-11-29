@@ -17,6 +17,9 @@ variables:
   catalog:
     description: "Unity Catalog catalog of the lakehouse."
     default: ecommerce
+  deployer_application_id:
+    description: "Service principal the azure_ci target runs as. Set by the Deploy workflow."
+    default: ""
 
 # Files gitignored are never uploaded. Patterns here follow .gitignore rules:
 # a pattern without a leading slash matches at any depth, so `tests/**` would
@@ -30,6 +33,17 @@ targets:
   dev:
     mode: development
     default: true
+
+  # Used by GitHub Actions (.github/workflows/deploy.yml), signed in as the
+  # deployer service principal through Azure OIDC. Production mode: no name prefixes,
+  # a shared folder instead of a personal one, and the job runs as the service
+  # principal, never as a person.
+  azure_ci:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: ${var.deployer_application_id}
 
 resources:
   jobs:

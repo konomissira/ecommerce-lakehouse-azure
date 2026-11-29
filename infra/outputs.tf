@@ -29,3 +29,18 @@ output "catalog_storage_root" {
   description = "Where every table and volume of the catalog is stored: our own lake."
   value       = databricks_catalog.lakehouse.storage_root
 }
+
+output "warehouse_id" {
+  description = "The serverless SQL warehouse dbt and the job use."
+  value       = databricks_sql_endpoint.lakehouse.id
+}
+
+output "deployer_client_id" {
+  description = "The deployer's Entra application ID: GitHub's AZURE_CLIENT_ID."
+  value       = azuread_application.deployer.client_id
+}
+
+output "tenant_id" {
+  description = "The Entra directory: GitHub's AZURE_TENANT_ID."
+  value       = data.azuread_client_config.current.tenant_id
+}

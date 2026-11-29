@@ -37,7 +37,7 @@ then the governed AI layer that ties this project to the rest of the portfolio.
 | `feature/06-azure-infra` | Terraform: resource group, ADLS Gen2, access connector, premium workspace, subscription budget |
 | `feature/07-unity-catalog-azure` | Storage credential, external location and the `ecommerce` catalog on our own lake; the pipeline on Azure |
 | `feature/08-governance` | Entitlement table, per-tenant row filter on every Gold table, Gold-only grants, isolation check |
-| `feature/09-cicd` | GitHub Actions deploys the bundle (OIDC, no stored secrets) |
+| `feature/09-cicd` | GitHub Actions deploys the job as a service principal through OIDC: no stored secrets |
 | `feature/10-governed-questions` | Natural-language questions over Gold: the model picks a vetted question, deterministic code runs parameterised SQL |
 | `feature/11-comparison` | BigQuery vs Databricks on Azure: cost, developer experience, governance |
 
@@ -170,6 +170,24 @@ make governance                                          # once per workspace
 make tenant-access PRINCIPAL=you@example.com TENANT='*'  # give yourself access
 make dbt-build                                           # rebuild Gold with the filter
 make governance-verify                                   # prove isolation, per tenant
+```
+
+### CI/CD: deploy with no secrets
+
+`.github/workflows/deploy.yml` deploys the job after CI passes on `main`, or from the
+Actions tab. Terraform creates an Entra ID app for the deployer with a federated
+credential that trusts only this repository's `azure-dev` environment. GitHub signs in
+to Azure with a short-lived OIDC token per run, then the Databricks CLI uses that Azure
+login: no secret is stored anywhere. When no Azure workspace is up, the deploy skips.
+
+Set `TF_VAR_github_repository=<owner>/ecommerce-lakehouse-azure` in `.env`, then:
+
+```bash
+make tf-apply && make azure-login && make azure-env
+make ci-vars                  # tell GitHub the workspace and deployer IDs
+make governance ENV=azure && make ci-entitle ENV=azure
+# merge a PR, or Actions -> Deploy -> Run workflow
+make tf-destroy               # also tells GitHub no workspace is up
 ```
 
 ## Landing-zone contract
