@@ -56,3 +56,13 @@ variable "github_repository" {
     error_message = "github_repository must look like owner/name."
   }
 }
+
+variable "github_immutable_repository" {
+  description = "The same repository as owner@owner_id/name@repo_id, GitHub's immutable OIDC subject. `make tf-plan` fills it from the GitHub API; never typed by hand."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9._-]+@[0-9]+$", var.github_immutable_repository))
+    error_message = "github_immutable_repository must look like owner@123/name@456. Run Terraform through make (it asks gh for the IDs), and check that `gh auth status` works."
+  }
+}

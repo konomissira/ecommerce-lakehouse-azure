@@ -69,7 +69,11 @@ def test_the_ci_target_runs_as_the_service_principal_in_production_mode():
 
 def test_the_federated_credential_trusts_only_this_repo_and_environment():
     assert 'issuer         = "https://token.actions.githubusercontent.com"' in CI_TF
-    assert 'subject        = "repo:${var.github_repository}:environment:azure-dev"' in CI_TF
+    assert 'subject = "repo:${var.github_immutable_repository}:environment:azure-dev"' in CI_TF
+    assert "repo:${var.github_repository}:" not in CI_TF, (
+        "GitHub sends the immutable owner@id/name@id subject for this repo; "
+        "a name-only subject fails with AADSTS700213"
+    )
     assert 'audiences      = ["api://AzureADTokenExchange"]' in CI_TF
     assert "azuread_application_password" not in CI_TF, "no client secret, ever"
 
@@ -94,3 +98,13 @@ def test_destroying_the_workspace_tells_github_to_stop_deploying():
     destroy = makefile.split("tf-destroy:")[1].split("\n\n")[0]
     assert "ci-vars-clear" in destroy
     assert "gh variable delete DATABRICKS_HOST" in makefile
+
+
+def test_terraform_gets_the_immutable_repo_ids_from_github():
+    makefile = (ROOT / "Makefile").read_text()
+    assert "(.owner.login)@" in makefile and "(.owner.id)/" in makefile and "(.name)@" in makefile
+    for target in ("tf-plan:", "tf-destroy:"):
+        recipe = makefile.split(target, 1)[1].split("\n\n", 1)[0]
+        assert 'TF_VAR_github_immutable_repository="$$($(GH_IMMUTABLE_REPO))"' in recipe, target
+    variables = (ROOT / "infra" / "variables.tf").read_text()
+    assert 'variable "github_immutable_repository"' in variables
