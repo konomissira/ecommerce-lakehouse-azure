@@ -27,7 +27,10 @@ resource "azuread_application_federated_identity_credential" "github" {
   description    = "GitHub Actions jobs of ${var.github_repository} in the azure-dev environment"
   audiences      = ["api://AzureADTokenExchange"]
   issuer         = "https://token.actions.githubusercontent.com"
-  subject        = "repo:${var.github_repository}:environment:azure-dev"
+  # GitHub's immutable subject (repos created after 15 July 2026): names plus the
+  # numeric owner and repo IDs, so a deleted-and-recreated repo with the same name
+  # can never inherit this trust. `make tf-plan` looks the IDs up with gh.
+  subject = "repo:${var.github_immutable_repository}:environment:azure-dev"
 }
 
 # Lets the deployer into this workspace, by its Entra application (client) ID.

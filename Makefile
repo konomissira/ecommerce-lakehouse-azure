@@ -71,17 +71,21 @@ bundle-run:  ## Run the pipeline job now and follow its progress
 # Costs money while it exists: run `make tf-destroy` at the end of every session.
 TF = terraform -chdir=infra
 
+# GitHub's OIDC subject for repos created after 15 July 2026 carries immutable IDs:
+# repo:owner@owner_id/name@repo_id:... This asks the GitHub API for that form.
+GH_IMMUTABLE_REPO = gh api repos/$(TF_VAR_github_repository) --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"'
+
 tf-init:  ## Download the Terraform providers (once, and after version changes)
 	$(TF) init
 
 tf-plan:  ## Show what Terraform would create, change or delete; changes nothing
-	$(TF) plan -out=tfplan
+	TF_VAR_github_immutable_repository="$$($(GH_IMMUTABLE_REPO))" $(TF) plan -out=tfplan
 
 tf-apply:  ## Apply exactly the plan you just reviewed
 	$(TF) apply tfplan
 
 tf-destroy:  ## Delete every Azure resource of this project, so costs stop
-	$(TF) destroy
+	TF_VAR_github_immutable_repository="$$($(GH_IMMUTABLE_REPO))" $(TF) destroy
 	-$(MAKE) --no-print-directory ci-vars-clear
 
 tf-output:  ## Show the workspace URL, storage account and other outputs
