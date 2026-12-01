@@ -250,3 +250,17 @@ def test_a_missing_or_merely_similar_catalog_does_not_count():
 def test_catalog_exists_refuses_an_unsafe_name():
     with pytest.raises(SetupError):
         catalog_exists(client_with(), "wh", "x'; DROP CATALOG main --")
+
+
+def test_parameters_are_passed_to_databricks_to_bind():
+    seen = {}
+
+    def execute_statement(**kwargs):
+        seen.update(kwargs)
+        return response("SUCCEEDED")
+
+    client = SimpleNamespace(
+        statement_execution=SimpleNamespace(execute_statement=execute_statement)
+    )
+    run_sql(client, "wh", "SELECT :x", parameters=["bound"])
+    assert seen["parameters"] == ["bound"] and seen["statement"] == "SELECT :x"

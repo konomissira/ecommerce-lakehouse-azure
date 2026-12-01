@@ -150,6 +150,7 @@ def run_sql(
     warehouse_id: str,
     statement: str,
     *,
+    parameters: list[Any] | None = None,
     poll_seconds: float = 2.0,
     timeout_seconds: float = 300.0,
     sleep: Callable[[float], None] = time.sleep,
@@ -157,10 +158,12 @@ def run_sql(
     """Run one statement on a SQL warehouse, wait for it, and return the response.
 
     A stopped serverless warehouse starts on the first statement, which can take a
-    little while, hence the polling.
+    little while, hence the polling. `parameters` are bound to :name markers in the
+    statement by Databricks, so their values never become part of the SQL text.
     """
+    extra = {"parameters": parameters} if parameters is not None else {}
     response = client.statement_execution.execute_statement(
-        statement=statement, warehouse_id=warehouse_id, wait_timeout="30s"
+        statement=statement, warehouse_id=warehouse_id, wait_timeout="30s", **extra
     )
     waited = 0.0
     while _state(response) in {"PENDING", "RUNNING"}:
