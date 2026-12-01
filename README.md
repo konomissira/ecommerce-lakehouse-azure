@@ -190,6 +190,31 @@ make governance ENV=azure && make ci-entitle ENV=azure
 make tf-destroy               # also tells GitHub no workspace is up
 ```
 
+### Governed questions: ask in plain English
+
+```bash
+make questions-setup                              # once: the question log table
+make questions                                    # what you can ask
+make ask Q="Top 5 products for brand_a"           # the model routes, rules as fallback
+make ask Q="Compare the brands' revenue" ROUTER=rules
+make questions-eval                               # score the rules offline (CI does too)
+make questions-eval ROUTER=model                  # score the model on the same set
+```
+
+The pattern from the BigQuery project, on Databricks:
+
+- **The model never writes SQL.** A Databricks-hosted model (`QUESTION_MODEL_ENDPOINT`)
+  only picks one of 8 vetted questions and fills in its parameters, as JSON.
+- **Everything it returns is checked.** Unknown questions, unknown parameters, bad
+  dates, unknown tenants and out-of-range numbers are refused. If the model is missing,
+  slow or wrong, deterministic rules route the question instead.
+- **Values are bound, not pasted.** Tenants and dates go to Databricks as named
+  parameters; only range-checked integers (`LIMIT`) are written into the SQL.
+- **Questions run as you.** The tenant row filter on Gold still decides what comes
+  back: restrict yourself to `brand_a` and "compare the brands" shows only `brand_a`.
+- **Every question is logged** in `governance.question_log`: who, what, which router,
+  which question, how many rows.
+
 ## Landing-zone contract
 
 Raw CSV files land as `<entity>/<file>.csv`, for `customers`, `orders`, `products` and

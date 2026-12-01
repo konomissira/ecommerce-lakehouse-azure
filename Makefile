@@ -1,4 +1,4 @@
-.PHONY: setup lint format test check data workspace-plan workspace bronze-plan bronze dbt-deps dbt-parse dbt-build bundle-validate bundle-deploy bundle-run tf-init tf-plan tf-apply tf-destroy tf-output azure-login azure-env governance tenant-access tenant-revoke governance-verify ci-vars ci-vars-clear ci-entitle
+.PHONY: setup lint format test check data workspace-plan workspace bronze-plan bronze dbt-deps dbt-parse dbt-build bundle-validate bundle-deploy bundle-run tf-init tf-plan tf-apply tf-destroy tf-output azure-login azure-env governance tenant-access tenant-revoke governance-verify questions questions-setup ask questions-eval ci-vars ci-vars-clear ci-entitle
 
 # Local settings (not secrets) such as DBT_DATABRICKS_HOST; see .env.example.
 # `make <target> ENV=azure` also loads .env.azure on top, so the same commands
@@ -113,6 +113,22 @@ tenant-revoke:  ## Remove all of PRINCIPAL's access: make tenant-revoke PRINCIPA
 
 governance-verify:  ## Prove isolation: switch your own access per tenant and check every Gold table
 	python -m lakehouse.governance verify
+
+# ---------------------------------------------------------------- governed questions
+# A model (or the rules) picks one of the vetted questions; fixed SQL runs as you,
+# so the tenant row filter still applies. ROUTER=auto|model|rules (default auto).
+
+questions:  ## List the vetted questions you can ask
+	python -m lakehouse.questions list
+
+questions-setup:  ## Create the question log table (once per workspace, after make governance)
+	python -m lakehouse.questions setup
+
+ask:  ## Ask in plain English: make ask Q="top 5 products for brand_a" [ROUTER=rules]
+	python -m lakehouse.questions ask "$(Q)" $(if $(ROUTER),--router $(ROUTER))
+
+questions-eval:  ## Score a router on the evaluation set: ROUTER=rules (offline, default) or model
+	python -m lakehouse.questions evaluate --router $(or $(ROUTER),rules)
 
 # ---------------------------------------------------------------- CI/CD (GitHub Actions)
 # The Deploy workflow reads these GitHub environment variables. None is a secret.
