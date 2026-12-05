@@ -9,7 +9,8 @@ data (customers, orders, products and refunds for two brands), the same tenants 
 same Gold metrics, so the two can be compared honestly on cost, developer experience
 and governance.
 
-> Work in progress: built one feature branch at a time.
+Built one feature branch at a time. **How the two compare, with measured costs:
+[docs/comparison.md](docs/comparison.md).**
 
 ## Planned architecture
 
@@ -39,7 +40,8 @@ then the governed AI layer that ties this project to the rest of the portfolio.
 | `feature/08-governance` | Entitlement table, per-tenant row filter on every Gold table, Gold-only grants, isolation check |
 | `feature/09-cicd` | GitHub Actions deploys the job as a service principal through OIDC: no stored secrets |
 | `feature/10-governed-questions` | Natural-language questions over Gold: the model picks a vetted question, deterministic code runs parameterised SQL |
-| `feature/11-comparison` | BigQuery vs Databricks on Azure: cost, developer experience, governance |
+| `feature/11-comparison` | [BigQuery vs Databricks on Azure](docs/comparison.md): cost, developer experience, governance |
+| `feature/12-web-app` | A React UI for the governed questions, deployed on Hetzner |
 
 ## Quick start
 
@@ -214,6 +216,19 @@ The pattern from the BigQuery project, on Databricks:
   back: restrict yourself to `brand_a` and "compare the brands" shows only `brand_a`.
 - **Every question is logged** in `governance.question_log`: who, what, which router,
   which question, how many rows.
+
+## BigQuery vs Databricks: the short version
+
+| | BigQuery original | Databricks on Azure |
+|---|---|---|
+| Platform cost, whole project | £0 (free tier) | £9.24 (all Azure sessions; Free Edition for the rest) |
+| Idle cost | None | Hourly while the workspace exists, so destroy after each session; rebuild in 6–10 minutes |
+| Tenant isolation | In the API | In the data: row filters on every Gold table |
+| Data tests / Python tests | 52 / 55 | 66 / 271 |
+| Deploy credentials | A service account | None stored: OIDC |
+
+The full comparison, with the blockers we hit and when to choose which:
+[docs/comparison.md](docs/comparison.md).
 
 ## Landing-zone contract
 
